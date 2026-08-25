@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suivi Élec — HP/HC</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#12142a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Suivi Élec">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #12142a;
+    --bg-alt: #191c38;
+    --panel: #1f2347;
+    --panel-2: #262a52;
+    --line: #333863;
+    --hp: #f0a23d;
+    --hp-glow: #f0a23d55;
+    --hc: #4fd6c9;
+    --hc-glow: #4fd6c955;
+    --text: #f3f1ea;
+    --text-dim: #a6a9c8;
+    --text-faint: #6d7096;
+    --danger: #e5636b;
+    --radius: 18px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{
+    background: radial-gradient(120% 140% at 15% -10%, #232864 0%, var(--bg) 45%), var(--bg);
+    color: var(--text);
+    font-family: 'Sora', sans-serif;
+    min-height: 100vh;
+  }
+  body{ padding: clamp(16px, 4vw, 48px); }
+  .wrap{ max-width: 880px; margin: 0 auto; }
+
+  /* ---------- header ---------- */
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom: 28px; flex-wrap: wrap; gap:10px;
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand svg{ width:30px; height:30px; flex-shrink:0; }
+  .brand h1{ font-size: 1.35rem; font-weight: 800; letter-spacing: -0.01em; }
+  .brand p{ color: var(--text-faint); font-size: 0.8rem; margin-top:2px; }
+  .reset-btn{
+    background: transparent; border: 1px solid var(--line); color: var(--text-dim);
+    padding: 8px 14px; border-radius: 100px; font-family:'Sora'; font-size: 0.78rem;
+    cursor:pointer; transition: all .15s ease; display:flex; align-items:center; gap:6px;
+  }
+  .reset-btn:hover{ border-color: var(--danger); color: var(--danger); }
+  .reset-btn svg{ width:13px; height:13px; }
+
+  /* ---------- hero (today) ---------- */
+  .hero{
+    background: linear-gradient(160deg, var(--panel) 0%, var(--bg-alt) 100%);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: clamp(20px, 4vw, 34px);
+    display:grid; grid-template-columns: 1fr auto; gap: 24px; align-items:center;
+    position: relative; overflow:hidden;
+    margin-bottom: 18px;
+  }
+  .hero::before{
+    content:''; position:absolute; inset:0;
+    background: radial-gradient(circle at 90% 10%, #f0a23d14, transparent 55%),
+                radial-gradient(circle at 5% 100%, #4fd6c914, transparent 55%);
+    pointer-events:none;
+  }
+  .hero-label{ color: var(--text-faint); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em; font-weight:600; }
+  .hero-value{
+    font-family: 'Space Mono', monospace; font-weight:700;
+    font-size: clamp(2.6rem, 8vw, 3.8rem); line-height:1; margin-top: 8px;
+    display:flex; align-items:baseline; gap:6px;
+  }
+  .hero-value .eur{ font-size: 0.42em; color: var(--text-dim); font-weight:400; }
+  .hero-sub{ margin-top: 14px; display:flex; gap: 18px; flex-wrap:wrap; }
+  .hero-sub span{ font-size: 0.82rem; color: var(--text-dim); }
+  .hero-sub b{ color: var(--text); font-weight:600; }
+  .dot{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
+  .dot.hp{ background: var(--hp); box-shadow:0 0 8px var(--hp-glow); }
+  .dot.hc{ background: var(--hc); box-shadow:0 0 8px var(--hc-glow); }
+
+  .donut-wrap{ position:relative; width: 128px; height:128px; flex-shrink:0; }
+  .donut{
+    width:100%; height:100%; border-radius:50%;
+    background: conic-gradient(var(--hp) 0% var(--split, 50%), var(--hc) var(--split,50%) 100%);
+    transition: background 0.5s ease;
+  }
+  .donut::after{
+    content:''; position:absolute; inset:18px; border-radius:50%;
+    background: var(--panel);
+  }
+  .donut-center{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    font-family:'Space Mono', monospace;
+  }
+  .donut-center b{ font-size: 1.05rem; }
+  .donut-center span{ font-size: 0.6rem; color: var(--text-faint); text-transform:uppercase; letter-spacing:0.08em; }
+
+  /* ---------- stat cards ---------- */
+  .stats{ display:grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat-card{
+    background: var(--panel); border:1px solid var(--line); border-radius: 14px;
+    padding: 16px 14px;
+  }
+  .stat-card .lab{ font-size:0.7rem; color: var(--text-faint); text-transform:uppercase; letter-spacing:0.1em; font-weight:600; }
+  .stat-card .val{ font-family:'Space Mono', monospace; font-weight:700; font-size: 1.35rem; margin-top:6px; }
+  .stat-card .kwh{ font-size:0.72rem; color: var(--text-dim); margin-top:4px; }
+
+  /* ---------- panels ---------- */
+  .panel{
+    background: var(--panel); border:1px solid var(--line); border-radius: var(--radius);
+    padding: clamp(18px, 3vw, 24px); margin-bottom: 16px;
+  }
+  .panel h2{ font-size: 0.95rem; font-weight:700; margin-bottom: 4px; }
+  .panel .hint{ font-size: 0.78rem; color: var(--text-faint); margin-bottom: 16px; }
+
+  .form-row{ display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field{ display:flex; flex-direction:column; gap:6px; }
+  .field label{ font-size: 0.75rem; color: var(--text-dim); font-weight:600; display:flex; align-items:center; }
+  .field input{
+    background: var(--bg-alt); border: 1px solid var(--line); color: var(--text);
+    padding: 11px 12px; border-radius: 10px; font-family:'Space Mono', monospace; font-size: 0.95rem;
+    outline:none; transition: border-color .15s ease;
+  }
+  .field input:focus{ border-color: var(--hc); }
+  .field.hp label .dot{ margin-right:6px; }
+  .preview{
+    margin-top: 14px; display:flex; align-items:center; justify-content:space-between;
+    background: var(--bg-alt); border-radius: 10px; padding: 12px 14px;
+    font-size: 0.85rem; color: var(--text-dim);
+  }
+  .preview b{ color: var(--text); font-family:'Space Mono', monospace; font-size:1.05rem; }
+  .add-btn{
+    margin-top: 14px; width:100%; background: linear-gradient(120deg, var(--hc), #3fb8ac);
+    color: #0d1425; border:none; padding: 13px; border-radius: 12px; font-weight:700;
+    font-family:'Sora'; font-size:0.92rem; cursor:pointer; transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .add-btn:hover{ transform: translateY(-1px); box-shadow: 0 6px 20px #4fd6c933; }
+  .add-btn:active{ transform: translateY(0); }
+  .add-btn:disabled{ opacity:0.4; cursor:not-allowed; transform:none; box-shadow:none; }
+
+  /* settings */
+  .settings-toggle{
+    display:flex; align-items:center; justify-content:space-between; cursor:pointer;
+  }
+  .settings-toggle svg{ width:16px; height:16px; color: var(--text-faint); transition: transform .2s ease; }
+  .settings-toggle.open svg{ transform: rotate(180deg); }
+  .settings-body{ max-height:0; overflow:hidden; transition: max-height .25s ease, margin-top .25s ease; }
+  .settings-body.open{ max-height: 220px; margin-top: 16px; }
+
+  /* history */
+  .history-list{ display:flex; flex-direction:column; gap:8px; max-height: 320px; overflow-y:auto; }
+  .history-item{
+    display:flex; align-items:center; justify-content:space-between;
+    background: var(--bg-alt); border-radius: 10px; padding: 11px 14px;
+    font-size: 0.83rem;
+  }
+  .history-item .when{ color: var(--text-faint); min-width: 108px; }
+  .history-item .breakdown{ color: var(--text-dim); flex:1; text-align:center; }
+  .history-item .breakdown b{ color:var(--text); }
+  .history-item .cost{ font-family:'Space Mono', monospace; font-weight:700; min-width:70px; text-align:right; }
+  .history-item .del{
+    background:none; border:none; color: var(--text-faint); cursor:pointer; padding: 4px 0 4px 12px;
+    display:flex; align-items:center;
+  }
+  .history-item .del:hover{ color: var(--danger); }
+  .history-item .del svg{ width:14px; height:14px; }
+  .empty{ color: var(--text-faint); font-size: 0.85rem; text-align:center; padding: 20px 0; }
+
+  footer{ text-align:center; color: var(--text-faint); font-size: 0.72rem; margin-top: 24px; padding-bottom: 10px; }
+
+  /* modal */
+  .modal-bg{
+    position:fixed; inset:0; background: #0a0c1acc; backdrop-filter: blur(3px);
+    display:flex; align-items:center; justify-content:center; z-index:50;
+    opacity:0; pointer-events:none; transition: opacity .2s ease;
+  }
+  .modal-bg.show{ opacity:1; pointer-events:all; }
+  .modal{
+    background: var(--panel); border:1px solid var(--line); border-radius: 16px;
+    padding: 24px; max-width: 340px; width: 90%; text-align:center;
+    transform: translateY(8px); transition: transform .2s ease;
+  }
+  .modal-bg.show .modal{ transform: translateY(0); }
+  .modal h3{ font-size: 1rem; margin-bottom:8px; }
+  .modal p{ font-size: 0.85rem; color: var(--text-dim); margin-bottom: 18px; line-height:1.5; }
+  .modal-actions{ display:flex; gap:10px; }
+  .modal-actions button{
+    flex:1; padding: 11px; border-radius: 10px; font-family:'Sora'; font-weight:600;
+    font-size:0.85rem; cursor:pointer; border:none;
+  }
+  .modal-actions .cancel{ background: var(--bg-alt); color: var(--text-dim); }
+  .modal-actions .confirm{ background: var(--danger); color: #fff; }
+
+  .toast{
+    position:fixed; bottom: 20px; left:50%; transform: translateX(-50%) translateY(20px);
+    background: var(--panel-2); border:1px solid var(--line); color: var(--text);
+    padding: 11px 20px; border-radius: 100px; font-size:0.82rem;
+    opacity:0; transition: all .25s ease; pointer-events:none; z-index:60;
+  }
+  .toast.show{ opacity:1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 560px){
+    .hero{ grid-template-columns: 1fr; }
+    .donut-wrap{ margin: 0 auto; }
+    .stats{ grid-template-columns: 1fr 1fr; }
+    .stats .stat-card:last-child{ grid-column: 1 / -1; }
+    .form-row{ grid-template-columns: 1fr; }
+    .history-item .when{ min-width: 80px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="url(#g)"/><defs><linearGradient id="g" x1="4" y1="2" x2="20" y2="22"><stop stop-color="#f0a23d"/><stop offset="1" stop-color="#4fd6c9"/></linearGradient></defs></svg>
+      <div>
+        <h1>Suivi Élec</h1>
+        <p>Consommation HP / HC, au centime près</p>
+      </div>
+    </div>
+    <button class="reset-btn" id="resetBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+      Réinitialiser
+    </button>
+  </header>
+
+  <div class="hero">
+    <div>
+      <div class="hero-label">Aujourd'hui</div>
+      <div class="hero-value"><span id="todayCost">0,00</span><span class="eur">€</span></div>
+      <div class="hero-sub">
+        <span><span class="dot hp"></span>HP <b id="todayHp">0</b> kWh</span>
+        <span><span class="dot hc"></span>HC <b id="todayHc">0</b> kWh</span>
+      </div>
+    </div>
+    <div class="donut-wrap">
+      <div class="donut" id="donut"></div>
+      <div class="donut-center">
+        <b id="donutPct">—</b>
+        <span>HP part</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card">
+      <div class="lab">Semaine</div>
+      <div class="val"><span id="weekCost">0,00</span> €</div>
+      <div class="kwh"><span id="weekKwh">0</span> kWh</div>
+    </div>
+    <div class="stat-card">
+      <div class="lab">Mois</div>
+      <div class="val"><span id="monthCost">0,00</span> €</div>
+      <div class="kwh"><span id="monthKwh">0</span> kWh</div>
+    </div>
+    <div class="stat-card">
+      <div class="lab">Année</div>
+      <div class="val"><span id="yearCost">0,00</span> €</div>
+      <div class="kwh"><span id="yearKwh">0</span> kWh</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Ajouter un relevé</h2>
+    <div class="hint">Renseigne l'index total affiché sur ton compteur (pas la conso à part) — l'appli calcule la différence toute seule.</div>
+    <div class="form-row">
+      <div class="field hp">
+        <label><span class="dot hp"></span>Index Heures Pleines (kWh)</label>
+        <input type="text" id="inputHp" inputmode="decimal" placeholder="ex: 14001,000">
+      </div>
+      <div class="field hc">
+        <label><span class="dot hc"></span>Index Heures Creuses (kWh)</label>
+        <input type="text" id="inputHc" inputmode="decimal" placeholder="ex: 22006,000">
+      </div>
+    </div>
+    <div class="hint" id="lastIndexHint" style="margin:10px 0 0"></div>
+    <div class="preview">
+      <span>Conso depuis le dernier relevé</span>
+      <b id="previewCost">0,00 €</b>
+    </div>
+    <button class="add-btn" id="addBtn" disabled>Ajouter le relevé</button>
+  </div>
+
+  <div class="panel">
+    <div class="settings-toggle" id="settingsToggle">
+      <h2 style="margin:0">Tarifs &amp; point de départ</h2>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="settings-body" id="settingsBody">
+      <div class="form-row" style="margin-top:16px">
+        <div class="field hp">
+          <label><span class="dot hp"></span>Prix HP (€/kWh)</label>
+          <input type="text" id="priceHp" inputmode="decimal">
+        </div>
+        <div class="field hc">
+          <label><span class="dot hc"></span>Prix HC (€/kWh)</label>
+          <input type="text" id="priceHc" inputmode="decimal">
+        </div>
+      </div>
+      <div class="hint" style="margin:14px 0 10px">Index de départ (optionnel) — utile seulement pour ton tout premier relevé, ou juste après une réinitialisation. Sinon, ton prochain relevé sert automatiquement de point de départ.</div>
+      <div class="form-row">
+        <div class="field hp">
+          <label><span class="dot hp"></span>Index départ HP</label>
+          <input type="text" id="baseHp" inputmode="decimal" placeholder="ex: 14000">
+        </div>
+        <div class="field hc">
+          <label><span class="dot hc"></span>Index départ HC</label>
+          <input type="text" id="baseHc" inputmode="decimal" placeholder="ex: 22000">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Historique</h2>
+    <div class="hint">Les derniers relevés ajoutés.</div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+
+  <footer>Les données restent stockées ici, propres à cet appareil.</footer>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3>Tout réinitialiser ?</h3>
+    <p>Tous les relevés seront supprimés et le point de départ sera effacé — ton prochain relevé (avec l'index affiché sur ton compteur) redeviendra la référence à zéro, comme si tu remettais le Linky à zéro. Les tarifs HP/HC seront conservés.</p>
+    <div class="modal-actions">
+      <button class="cancel" id="modalCancel">Annuler</button>
+      <button class="confirm" id="modalConfirm">Réinitialiser</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const DEFAULT_SETTINGS = { hp: 0.168948, hc: 0.130704, hpBase: null, hcBase: null };
+  let entries = [];
+  let settings = { ...DEFAULT_SETTINGS };
+
+  const $ = id => document.getElementById(id);
+  const toNum = v => { const n = parseFloat(String(v).replace(',', '.').trim()); return isNaN(n) ? 0 : n; };
+  const toNumOrNull = v => { const s = String(v).trim(); if(s==='') return null; const n = parseFloat(s.replace(',', '.')); return isNaN(n) ? null : n; };
+  function makeId(){
+    if(window.crypto && crypto.randomUUID){
+      try{ return crypto.randomUUID(); }catch(e){ /* insecure context (file://): fall through */ }
+    }
+    return 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+  }
+  const fmtEur = n => n.toLocaleString('fr-FR', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const fmtKwh = n => n.toLocaleString('fr-FR', {minimumFractionDigits:0, maximumFractionDigits:3});
+
+  function toast(msg){
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._h);
+    toast._h = setTimeout(()=> t.classList.remove('show'), 2200);
+  }
+
+  // ---------- storage (localStorage = stocké sur cet ordinateur, dans ce navigateur) ----------
+  async function loadAll(){
+    try{
+      const s = localStorage.getItem('suivi-elec-settings');
+      if(s) settings = { ...DEFAULT_SETTINGS, ...JSON.parse(s) };
+    }catch(e){ /* pas de tarifs enregistrés, on garde les défauts */ }
+    try{
+      const e = localStorage.getItem('suivi-elec-entries');
+      if(e) entries = JSON.parse(e);
+    }catch(e){ entries = []; }
+    $('priceHp').value = settings.hp;
+    $('priceHc').value = settings.hc;
+    $('baseHp').value = settings.hpBase === null || settings.hpBase === undefined ? '' : settings.hpBase;
+    $('baseHc').value = settings.hcBase === null || settings.hcBase === undefined ? '' : settings.hcBase;
+    render();
+    currentPreview();
+  }
+
+  async function saveSettings(){
+    try{
+      localStorage.setItem('suivi-elec-settings', JSON.stringify(settings));
+    }catch(e){ toast("Impossible d'enregistrer les tarifs"); }
+  }
+
+  async function saveEntries(){
+    try{
+      localStorage.setItem('suivi-elec-entries', JSON.stringify(entries));
+    }catch(e){ toast("Impossible d'enregistrer le relevé"); }
+  }
+
+  // ---------- date helpers ----------
+  function startOfDay(d){ const x = new Date(d); x.setHours(0,0,0,0); return x; }
+  function startOfWeek(d){
+    const x = startOfDay(d);
+    const day = (x.getDay() + 6) % 7; // Monday = 0
+    x.setDate(x.getDate() - day);
+    return x;
+  }
+  function startOfMonth(d){ const x = startOfDay(d); x.setDate(1); return x; }
+  function startOfYear(d){ const x = startOfDay(d); x.setMonth(0,1); return x; }
+
+  function sumSince(ts){
+    let hp=0, hc=0, cost=0;
+    for(const e of entries){
+      if(e.ts >= ts){ hp += e.hp; hc += e.hc; cost += e.cost; }
+    }
+    return {hp, hc, cost};
+  }
+
+  // ---------- index / point de départ ----------
+  function getLastIndex(){
+    if(entries.length > 0){
+      const last = entries.reduce((a,b)=> b.ts > a.ts ? b : a);
+      return { hp: last.hpIndex, hc: last.hcIndex };
+    }
+    return { hp: settings.hpBase, hc: settings.hcBase };
+  }
+
+  // ---------- odometer animation ----------
+  function animateNumber(el, from, to, fmt){
+    const dur = 500;
+    const start = performance.now();
+    function tick(now){
+      const p = Math.min(1, (now-start)/dur);
+      const eased = 1 - Math.pow(1-p, 3);
+      const val = from + (to-from)*eased;
+      el.textContent = fmt(val);
+      if(p < 1) requestAnimationFrame(tick);
+      else el.textContent = fmt(to);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  let prevValues = {};
+  function setAnimated(id, val, fmt){
+    const el = $(id);
+    const prev = prevValues[id] !== undefined ? prevValues[id] : val;
+    animateNumber(el, prev, val, fmt);
+    prevValues[id] = val;
+  }
+
+  // ---------- render ----------
+  function render(){
+    const now = new Date();
+    const today = sumSince(startOfDay(now).getTime());
+    const week = sumSince(startOfWeek(now).getTime());
+    const month = sumSince(startOfMonth(now).getTime());
+    const year = sumSince(startOfYear(now).getTime());
+
+    setAnimated('todayCost', today.cost, fmtEur);
+    setAnimated('todayHp', today.hp, fmtKwh);
+    setAnimated('todayHc', today.hc, fmtKwh);
+    setAnimated('weekCost', week.cost, fmtEur);
+    $('weekKwh').textContent = fmtKwh(week.hp+week.hc);
+    setAnimated('monthCost', month.cost, fmtEur);
+    $('monthKwh').textContent = fmtKwh(month.hp+month.hc);
+    setAnimated('yearCost', year.cost, fmtEur);
+    $('yearKwh').textContent = fmtKwh(year.hp+year.hc);
+
+    const totalCostToday = today.cost;
+    let pct = 50;
+    if(totalCostToday > 0) pct = (today.hp*settings.hp / totalCostToday) * 100;
+    else if(year.cost > 0) pct = (year.hp*settings.hp / year.cost) * 100;
+    $('donut').style.setProperty('--split', pct + '%');
+    $('donutPct').textContent = (totalCostToday>0 || year.cost>0) ? Math.round(pct)+'%' : '—';
+
+    renderHistory();
+  }
+
+  function renderHistory(){
+    const list = $('historyList');
+    if(entries.length === 0){
+      list.innerHTML = '<div class="empty">Aucun relevé pour l\'instant. Ajoute ta première conso ci-dessus.</div>';
+      return;
+    }
+    const sorted = [...entries].sort((a,b)=> b.ts - a.ts).slice(0, 60);
+    list.innerHTML = sorted.map(e => {
+      const d = new Date(e.ts);
+      const when = d.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'}) + ' · ' + d.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
+      const hpTxt = fmtKwh(e.hpIndex);
+      const hcTxt = fmtKwh(e.hcIndex);
+      return `<div class="history-item" data-id="${e.id}">
+        <span class="when">${when}</span>
+        <span class="breakdown"><b>${hpTxt}</b> HP · <b>${hcTxt}</b> HC</span>
+        <span class="cost">${fmtEur(e.cost)} €</span>
+        <button class="del" data-del="${e.id}" title="Supprimer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3m-8 0l1 13h8l1-13"/></svg>
+        </button>
+      </div>`;
+    }).join('');
+
+    list.querySelectorAll('[data-del]').forEach(btn=>{
+      btn.addEventListener('click', async ()=>{
+        const id = btn.getAttribute('data-del');
+        entries = entries.filter(e => e.id !== id);
+        await saveEntries();
+        render();
+        toast('Relevé supprimé');
+      });
+    });
+  }
+
+  // ---------- add entry ----------
+  function currentPreview(){
+    const last = getLastIndex();
+    const rawHp = $('inputHp').value.trim();
+    const rawHc = $('inputHc').value.trim();
+    const hpTyped = toNumOrNull(rawHp);
+    const hcTyped = toNumOrNull(rawHc);
+
+    // hint showing the reference point
+    const hint = $('lastIndexHint');
+    if(last.hp === null && last.hc === null){
+      hint.textContent = "Pas encore de point de départ : ton relevé deviendra la référence à zéro.";
+    }else{
+      const hpTxt = last.hp === null ? '—' : fmtKwh(last.hp);
+      const hcTxt = last.hc === null ? '—' : fmtKwh(last.hc);
+      hint.textContent = `Dernier index enregistré : HP ${hpTxt} · HC ${hcTxt}`;
+    }
+
+    let deltaHp = 0, deltaHc = 0, invalid = false;
+    if(hpTyped !== null){
+      deltaHp = last.hp === null ? 0 : hpTyped - last.hp;
+      if(deltaHp < 0) invalid = true;
+    }
+    if(hcTyped !== null){
+      deltaHc = last.hc === null ? 0 : hcTyped - last.hc;
+      if(deltaHc < 0) invalid = true;
+    }
+
+    const cost = deltaHp*settings.hp + deltaHc*settings.hc;
+    $('previewCost').textContent = (invalid ? '—' : fmtEur(cost) + ' €');
+    $('addBtn').disabled = invalid || !(hpTyped !== null || hcTyped !== null);
+
+    return { hpTyped, hcTyped, deltaHp, deltaHc, cost, last, invalid };
+  }
+
+  ['input','keyup','change','paste'].forEach(evt=>{
+    $('inputHp').addEventListener(evt, currentPreview);
+    $('inputHc').addEventListener(evt, currentPreview);
+  });
+
+  $('addBtn').addEventListener('click', async ()=>{
+    const { hpTyped, hcTyped, deltaHp, deltaHc, cost, last, invalid } = currentPreview();
+    if(invalid){ toast("L'index saisi est inférieur au précédent — vérifie ta saisie"); return; }
+    if(hpTyped === null && hcTyped === null) return;
+
+    const hpIndex = hpTyped !== null ? hpTyped : (last.hp !== null ? last.hp : 0);
+    const hcIndex = hcTyped !== null ? hcTyped : (last.hc !== null ? last.hc : 0);
+    const wasInit = (last.hp === null && hpTyped !== null) || (last.hc === null && hcTyped !== null);
+
+    entries.push({ id: makeId(), ts: Date.now(), hp: deltaHp, hc: deltaHc, cost, hpIndex, hcIndex });
+    await saveEntries();
+    $('inputHp').value = '';
+    $('inputHc').value = '';
+    currentPreview();
+    render();
+    toast(wasInit ? 'Point de départ enregistré' : 'Relevé ajouté');
+  });
+
+  // ---------- settings ----------
+  $('settingsToggle').addEventListener('click', ()=>{
+    $('settingsToggle').classList.toggle('open');
+    $('settingsBody').classList.toggle('open');
+  });
+  $('priceHp').addEventListener('change', async ()=>{
+    settings.hp = toNum($('priceHp').value);
+    await saveSettings();
+    currentPreview();
+    render();
+    toast('Tarif HP mis à jour');
+  });
+  $('priceHc').addEventListener('change', async ()=>{
+    settings.hc = toNum($('priceHc').value);
+    await saveSettings();
+    currentPreview();
+    render();
+    toast('Tarif HC mis à jour');
+  });
+  $('baseHp').addEventListener('change', async ()=>{
+    settings.hpBase = toNumOrNull($('baseHp').value);
+    await saveSettings();
+    currentPreview();
+    toast('Index de départ HP mis à jour');
+  });
+  $('baseHc').addEventListener('change', async ()=>{
+    settings.hcBase = toNumOrNull($('baseHc').value);
+    await saveSettings();
+    currentPreview();
+    toast('Index de départ HC mis à jour');
+  });
+
+  // ---------- reset ----------
+  $('resetBtn').addEventListener('click', ()=> $('modalBg').classList.add('show'));
+  $('modalCancel').addEventListener('click', ()=> $('modalBg').classList.remove('show'));
+  $('modalBg').addEventListener('click', (e)=>{ if(e.target === $('modalBg')) $('modalBg').classList.remove('show'); });
+  $('modalConfirm').addEventListener('click', async ()=>{
+    entries = [];
+    settings.hpBase = null;
+    settings.hcBase = null;
+    await saveEntries();
+    await saveSettings();
+    $('baseHp').value = '';
+    $('baseHc').value = '';
+    $('modalBg').classList.remove('show');
+    currentPreview();
+    render();
+    toast('Compteur remis à zéro');
+  });
+
+  loadAll();
+
+  // ---------- PWA: enregistrement du service worker (mode hors-ligne) ----------
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', ()=>{
+      navigator.serviceWorker.register('sw.js').catch(()=>{ /* pas grave si ça échoue, l'app marche quand même */ });
+    });
+  }
+})();
+</script>
+</body>
+</html>
