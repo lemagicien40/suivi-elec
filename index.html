@@ -167,13 +167,65 @@
   .history-item .breakdown{ color: var(--text-dim); flex:1; text-align:center; }
   .history-item .breakdown b{ color:var(--text); }
   .history-item .cost{ font-family:'Space Mono', monospace; font-weight:700; min-width:70px; text-align:right; }
+  .history-item .actions{ display:flex; align-items:center; gap:2px; padding-left:8px; }
+  .history-item .edit,
   .history-item .del{
-    background:none; border:none; color: var(--text-faint); cursor:pointer; padding: 4px 0 4px 12px;
+    background:none; border:none; color: var(--text-faint); cursor:pointer; padding: 4px;
     display:flex; align-items:center;
   }
+  .history-item .edit:hover{ color: var(--hc); }
   .history-item .del:hover{ color: var(--danger); }
-  .history-item .del svg{ width:14px; height:14px; }
+  .history-item .edit svg, .history-item .del svg{ width:14px; height:14px; }
   .empty{ color: var(--text-faint); font-size: 0.85rem; text-align:center; padding: 20px 0; }
+
+  /* inline edit row */
+  .edit-row{
+    display:flex; align-items:center; gap:8px; background: var(--bg-alt); border-radius: 10px;
+    padding: 10px 12px; font-size: 0.83rem;
+  }
+  .edit-row input{
+    background: var(--panel-2); border:1px solid var(--line); color: var(--text);
+    padding: 7px 9px; border-radius: 8px; font-family:'Space Mono', monospace; font-size:0.85rem;
+    width: 90px; outline:none;
+  }
+  .edit-row input:focus{ border-color: var(--hc); }
+  .edit-row .edit-actions{ display:flex; gap:6px; margin-left:auto; }
+  .edit-row .edit-actions button{
+    border:none; border-radius: 8px; padding: 7px 12px; font-family:'Sora'; font-weight:600;
+    font-size:0.78rem; cursor:pointer;
+  }
+  .edit-row .save{ background: var(--hc); color: #0d1425; }
+  .edit-row .cancel-edit{ background: var(--panel-2); color: var(--text-dim); }
+
+  /* chart */
+  .chart-scroll{ overflow-x:auto; padding-bottom:4px; }
+  .chart-bars{ display:flex; align-items:flex-end; gap:4px; height: 130px; min-width: min-content; }
+  .chart-col{ display:flex; flex-direction:column; align-items:center; gap:6px; flex-shrink:0; }
+  .chart-bar{
+    width: 9px; height:100px; border-radius: 3px; overflow:hidden;
+    display:flex; flex-direction:column-reverse; background: var(--bg-alt);
+  }
+  .chart-bar .seg-hc{ background: var(--hc); width:100%; }
+  .chart-bar .seg-hp{ background: var(--hp); width:100%; }
+  .chart-bar.today{ box-shadow: 0 0 0 1.5px var(--text); }
+  .chart-day{ font-size: 0.62rem; color: var(--text-faint); }
+
+  /* budget */
+  .budget{ margin-top:10px; }
+  .budget-track{ height:6px; border-radius:100px; background: var(--bg-alt); overflow:hidden; }
+  .budget-fill{ height:100%; border-radius:100px; transition: width .4s ease, background .3s ease; }
+  .budget-txt{ font-size:0.68rem; color: var(--text-faint); margin-top:5px; }
+
+  /* import/export */
+  .io-row{ display:flex; gap:10px; margin-top:14px; }
+  .io-btn{
+    flex:1; background: var(--bg-alt); border:1px solid var(--line); color: var(--text-dim);
+    padding: 10px; border-radius: 10px; font-family:'Sora'; font-weight:600; font-size:0.82rem;
+    cursor:pointer; display:flex; align-items:center; justify-content:center; gap:7px;
+    transition: border-color .15s ease, color .15s ease;
+  }
+  .io-btn:hover{ border-color: var(--hc); color: var(--text); }
+  .io-btn svg{ width:14px; height:14px; }
 
   footer{ text-align:center; color: var(--text-faint); font-size: 0.72rem; margin-top: 24px; padding-bottom: 10px; }
 
@@ -215,6 +267,9 @@
     .stats .stat-card:last-child{ grid-column: 1 / -1; }
     .form-row{ grid-template-columns: 1fr; }
     .history-item .when{ min-width: 80px; }
+    .edit-row{ flex-wrap:wrap; }
+    .edit-row .edit-actions{ margin-left:0; width:100%; }
+    .io-row{ flex-direction:column; }
   }
 </style>
 </head>
@@ -263,12 +318,33 @@
       <div class="lab">Mois</div>
       <div class="val"><span id="monthCost">0,00</span> €</div>
       <div class="kwh"><span id="monthKwh">0</span> kWh</div>
+      <div class="budget" id="budgetBlock" style="display:none">
+        <div class="budget-track"><div class="budget-fill" id="budgetFill"></div></div>
+        <div class="budget-txt" id="budgetTxt"></div>
+      </div>
     </div>
     <div class="stat-card">
       <div class="lab">Année</div>
       <div class="val"><span id="yearCost">0,00</span> €</div>
       <div class="kwh"><span id="yearKwh">0</span> kWh</div>
     </div>
+  </div>
+
+  <div class="panel">
+    <h2>Évolution du mois</h2>
+    <div class="hint">Coût par jour, HC en bas / HP en haut.</div>
+    <div class="chart-scroll">
+      <div class="chart-bars" id="chartBars"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Récap par mois</h2>
+    <div class="hint">Total HP/HC et coût, mois par mois.</div>
+    <div class="chart-scroll">
+      <div class="chart-bars" id="monthBars"></div>
+    </div>
+    <div class="history-list" id="monthList" style="margin-top:14px"></div>
   </div>
 
   <div class="panel">
@@ -319,13 +395,29 @@
           <input type="text" id="baseHc" inputmode="decimal" placeholder="ex: 22000">
         </div>
       </div>
+      <div class="hint" style="margin:14px 0 10px">Objectif de budget mensuel (optionnel) — affiche une barre de progression sur la carte "Mois".</div>
+      <div class="field">
+        <label>Budget mensuel (€)</label>
+        <input type="text" id="budgetInput" inputmode="decimal" placeholder="ex: 60">
+      </div>
     </div>
   </div>
 
   <div class="panel">
     <h2>Historique</h2>
-    <div class="hint">Les derniers relevés ajoutés.</div>
+    <div class="hint">Les derniers relevés ajoutés. Touche le crayon pour corriger un index.</div>
     <div class="history-list" id="historyList"></div>
+    <div class="io-row">
+      <button class="io-btn" id="exportBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        Exporter
+      </button>
+      <button class="io-btn" id="importBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3m0 12l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        Importer
+      </button>
+      <input type="file" id="importFile" accept="application/json" style="display:none">
+    </div>
   </div>
 
   <footer>Les données restent stockées ici, propres à cet appareil.</footer>
@@ -333,8 +425,8 @@
 
 <div class="modal-bg" id="modalBg">
   <div class="modal">
-    <h3>Tout réinitialiser ?</h3>
-    <p>Tous les relevés seront supprimés et le point de départ sera effacé — ton prochain relevé (avec l'index affiché sur ton compteur) redeviendra la référence à zéro, comme si tu remettais le Linky à zéro. Les tarifs HP/HC seront conservés.</p>
+    <h3 id="modalTitle">Tout réinitialiser ?</h3>
+    <p id="modalText">Tous les relevés seront supprimés et le point de départ sera effacé — ton prochain relevé (avec l'index affiché sur ton compteur) redeviendra la référence à zéro, comme si tu remettais le Linky à zéro. Les tarifs HP/HC seront conservés.</p>
     <div class="modal-actions">
       <button class="cancel" id="modalCancel">Annuler</button>
       <button class="confirm" id="modalConfirm">Réinitialiser</button>
@@ -346,7 +438,7 @@
 
 <script>
 (function(){
-  const DEFAULT_SETTINGS = { hp: 0.168948, hc: 0.130704, hpBase: null, hcBase: null };
+  const DEFAULT_SETTINGS = { hp: 0.168948, hc: 0.130704, hpBase: null, hcBase: null, monthlyBudget: null };
   let entries = [];
   let settings = { ...DEFAULT_SETTINGS };
 
@@ -384,6 +476,7 @@
     $('priceHc').value = settings.hc;
     $('baseHp').value = settings.hpBase === null || settings.hpBase === undefined ? '' : settings.hpBase;
     $('baseHc').value = settings.hcBase === null || settings.hcBase === undefined ? '' : settings.hcBase;
+    $('budgetInput').value = settings.monthlyBudget === null || settings.monthlyBudget === undefined ? '' : settings.monthlyBudget;
     render();
     currentPreview();
   }
@@ -413,10 +506,27 @@
 
   function sumSince(ts){
     let hp=0, hc=0, cost=0;
-    for(const e of entries){
-      if(e.ts >= ts){ hp += e.hp; hc += e.hc; cost += e.cost; }
+    for(const c of computeAll().values()){
+      if(c.ts >= ts){ hp += c.hp; hc += c.hc; cost += c.cost; }
     }
     return {hp, hc, cost};
+  }
+
+  // ---------- calcul en chaîne (index -> deltas), recalculé à chaque changement ----------
+  function computeAll(){
+    const sorted = [...entries].sort((a,b)=> a.ts - b.ts);
+    let prevHp = settings.hpBase, prevHc = settings.hcBase;
+    const map = new Map();
+    for(const e of sorted){
+      const ph = (typeof e.priceHp === 'number') ? e.priceHp : settings.hp;
+      const pc = (typeof e.priceHc === 'number') ? e.priceHc : settings.hc;
+      const deltaHp = (prevHp === null || prevHp === undefined) ? 0 : (e.hpIndex - prevHp);
+      const deltaHc = (prevHc === null || prevHc === undefined) ? 0 : (e.hcIndex - prevHc);
+      const cost = deltaHp*ph + deltaHc*pc;
+      map.set(e.id, { id:e.id, ts:e.ts, hpIndex:e.hpIndex, hcIndex:e.hcIndex, hp:deltaHp, hc:deltaHc, costHp: deltaHp*ph, costHc: deltaHc*pc, cost });
+      prevHp = e.hpIndex; prevHc = e.hcIndex;
+    }
+    return map;
   }
 
   // ---------- index / point de départ ----------
@@ -476,7 +586,111 @@
     $('donut').style.setProperty('--split', pct + '%');
     $('donutPct').textContent = (totalCostToday>0 || year.cost>0) ? Math.round(pct)+'%' : '—';
 
+    renderBudget(month.cost);
+    renderChart();
+    renderMonthRecap();
     renderHistory();
+  }
+
+  function renderBudget(monthCost){
+    const block = $('budgetBlock');
+    const budget = settings.monthlyBudget;
+    if(!budget || budget <= 0){ block.style.display = 'none'; return; }
+    block.style.display = 'block';
+    const pct = Math.min(100, (monthCost / budget) * 100);
+    const fill = $('budgetFill');
+    fill.style.width = pct + '%';
+    fill.style.background = pct >= 100 ? 'var(--danger)' : pct >= 80 ? 'var(--hp)' : 'var(--hc)';
+    $('budgetTxt').textContent = `${Math.round(pct)}% du budget · ${fmtEur(monthCost)} € / ${fmtEur(budget)} €`;
+  }
+
+  function renderChart(){
+    const now = new Date();
+    const year = now.getFullYear(), month = now.getMonth();
+    const daysInMonth = new Date(year, month+1, 0).getDate();
+    const today = now.getDate();
+
+    const perDay = Array.from({length: daysInMonth}, ()=> ({hp:0, hc:0}));
+    for(const c of computeAll().values()){
+      const d = new Date(c.ts);
+      if(d.getFullYear() === year && d.getMonth() === month){
+        const idx = d.getDate() - 1;
+        perDay[idx].hp += c.costHp;
+        perDay[idx].hc += c.costHc;
+      }
+    }
+    const maxTotal = Math.max(0.01, ...perDay.map(d => d.hp + d.hc));
+    const maxPx = 100;
+
+    const bars = $('chartBars');
+    bars.innerHTML = perDay.map((d, i)=>{
+      const day = i+1;
+      const total = d.hp + d.hc;
+      const hcPx = Math.round((d.hc / maxTotal) * maxPx);
+      const hpPx = Math.round((d.hp / maxTotal) * maxPx);
+      const isToday = day === today;
+      const showLabel = day === 1 || day === daysInMonth || day % 5 === 0;
+      return `<div class="chart-col">
+        <div class="chart-bar${isToday ? ' today' : ''}" title="${day}/${month+1} — ${fmtEur(total)} €">
+          <div class="seg-hp" style="height:${hpPx}px"></div>
+          <div class="seg-hc" style="height:${hcPx}px"></div>
+        </div>
+        <span class="chart-day">${showLabel ? day : ''}</span>
+      </div>`;
+    }).join('');
+  }
+
+  const MONTH_NAMES_SHORT = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc'];
+  function capitalize(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+
+  function groupByMonth(){
+    const map = new Map();
+    for(const c of computeAll().values()){
+      const d = new Date(c.ts);
+      const key = d.getFullYear() + '-' + d.getMonth();
+      if(!map.has(key)) map.set(key, { y:d.getFullYear(), m:d.getMonth(), hp:0, hc:0, costHp:0, costHc:0, cost:0 });
+      const o = map.get(key);
+      o.hp += c.hp; o.hc += c.hc; o.costHp += c.costHp; o.costHc += c.costHc; o.cost += c.cost;
+    }
+    return [...map.values()];
+  }
+
+  function renderMonthRecap(){
+    const months = groupByMonth();
+    const list = $('monthList');
+    if(months.length === 0){
+      list.innerHTML = '<div class="empty">Pas encore assez de relevés pour un récap mensuel.</div>';
+      $('monthBars').innerHTML = '';
+      return;
+    }
+
+    const recent = [...months].sort((a,b)=> (b.y*12+b.m) - (a.y*12+a.m));
+    list.innerHTML = recent.map(mo => {
+      const label = capitalize(new Date(mo.y, mo.m, 1).toLocaleDateString('fr-FR', {month:'long', year:'numeric'}));
+      return `<div class="history-item">
+        <span class="when">${label}</span>
+        <span class="breakdown"><b>${fmtKwh(mo.hp)}</b> HP · <b>${fmtKwh(mo.hc)}</b> HC</span>
+        <span class="cost">${fmtEur(mo.cost)} €</span>
+      </div>`;
+    }).join('');
+
+    const chrono = [...months].sort((a,b)=> (a.y*12+a.m) - (b.y*12+b.m)).slice(-12);
+    const maxTotal = Math.max(0.01, ...chrono.map(mo => mo.cost));
+    const maxPx = 100;
+    const now = new Date();
+    $('monthBars').innerHTML = chrono.map(mo => {
+      const hcPx = Math.round((mo.costHc / maxTotal) * maxPx);
+      const hpPx = Math.round((mo.costHp / maxTotal) * maxPx);
+      const isCurrent = mo.y === now.getFullYear() && mo.m === now.getMonth();
+      const shortLabel = MONTH_NAMES_SHORT[mo.m];
+      return `<div class="chart-col">
+        <div class="chart-bar${isCurrent ? ' today' : ''}" style="width:16px" title="${shortLabel} ${mo.y} — ${fmtEur(mo.cost)} €">
+          <div class="seg-hp" style="height:${hpPx}px"></div>
+          <div class="seg-hc" style="height:${hcPx}px"></div>
+        </div>
+        <span class="chart-day">${shortLabel}</span>
+      </div>`;
+    }).join('');
   }
 
   function renderHistory(){
@@ -485,19 +699,24 @@
       list.innerHTML = '<div class="empty">Aucun relevé pour l\'instant. Ajoute ta première conso ci-dessus.</div>';
       return;
     }
+    const computed = computeAll();
     const sorted = [...entries].sort((a,b)=> b.ts - a.ts).slice(0, 60);
     list.innerHTML = sorted.map(e => {
+      const c = computed.get(e.id) || { hpIndex:e.hpIndex, hcIndex:e.hcIndex, cost:0 };
       const d = new Date(e.ts);
       const when = d.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit'}) + ' · ' + d.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
-      const hpTxt = fmtKwh(e.hpIndex);
-      const hcTxt = fmtKwh(e.hcIndex);
       return `<div class="history-item" data-id="${e.id}">
         <span class="when">${when}</span>
-        <span class="breakdown"><b>${hpTxt}</b> HP · <b>${hcTxt}</b> HC</span>
-        <span class="cost">${fmtEur(e.cost)} €</span>
-        <button class="del" data-del="${e.id}" title="Supprimer">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3m-8 0l1 13h8l1-13"/></svg>
-        </button>
+        <span class="breakdown"><b>${fmtKwh(c.hpIndex)}</b> HP · <b>${fmtKwh(c.hcIndex)}</b> HC</span>
+        <span class="cost">${fmtEur(c.cost)} €</span>
+        <span class="actions">
+          <button class="edit" data-edit="${e.id}" title="Modifier">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </button>
+          <button class="del" data-del="${e.id}" title="Supprimer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3m-8 0l1 13h8l1-13"/></svg>
+          </button>
+        </span>
       </div>`;
     }).join('');
 
@@ -509,6 +728,57 @@
         render();
         toast('Relevé supprimé');
       });
+    });
+
+    list.querySelectorAll('[data-edit]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const id = btn.getAttribute('data-edit');
+        openEditRow(id);
+      });
+    });
+  }
+
+  function openEditRow(id){
+    const entry = entries.find(e => e.id === id);
+    if(!entry) return;
+    const row = document.querySelector(`.history-item[data-id="${id}"]`);
+    if(!row) return;
+
+    row.outerHTML = `<div class="edit-row" data-id="${id}">
+      <input type="text" class="edit-hp" inputmode="decimal" value="${String(entry.hpIndex).replace('.', ',')}">
+      <input type="text" class="edit-hc" inputmode="decimal" value="${String(entry.hcIndex).replace('.', ',')}">
+      <span class="edit-actions">
+        <button class="save" data-save="${id}">Enregistrer</button>
+        <button class="cancel-edit" data-cancel="${id}">Annuler</button>
+      </span>
+    </div>`;
+
+    document.querySelector(`[data-cancel="${id}"]`).addEventListener('click', ()=> render());
+    document.querySelector(`[data-save="${id}"]`).addEventListener('click', async ()=>{
+      const editRow = document.querySelector(`.edit-row[data-id="${id}"]`);
+      const newHp = toNum(editRow.querySelector('.edit-hp').value);
+      const newHc = toNum(editRow.querySelector('.edit-hc').value);
+
+      // bornes : doit rester cohérent avec le relevé juste avant et juste après
+      const sorted = [...entries].sort((a,b)=> a.ts - b.ts);
+      const pos = sorted.findIndex(e => e.id === id);
+      const prev = pos > 0 ? sorted[pos-1] : null;
+      const next = pos < sorted.length-1 ? sorted[pos+1] : null;
+      const minHp = prev ? prev.hpIndex : (settings.hpBase ?? -Infinity);
+      const minHc = prev ? prev.hcIndex : (settings.hcBase ?? -Infinity);
+      const maxHp = next ? next.hpIndex : Infinity;
+      const maxHc = next ? next.hcIndex : Infinity;
+
+      if(newHp < minHp || newHp > maxHp || newHc < minHc || newHc > maxHc){
+        toast("Index incompatible avec les relevés voisins — vérifie l'ordre chronologique");
+        return;
+      }
+
+      entry.hpIndex = newHp;
+      entry.hcIndex = newHc;
+      await saveEntries();
+      render();
+      toast('Relevé modifié');
     });
   }
 
@@ -561,7 +831,7 @@
     const hcIndex = hcTyped !== null ? hcTyped : (last.hc !== null ? last.hc : 0);
     const wasInit = (last.hp === null && hpTyped !== null) || (last.hc === null && hcTyped !== null);
 
-    entries.push({ id: makeId(), ts: Date.now(), hp: deltaHp, hc: deltaHc, cost, hpIndex, hcIndex });
+    entries.push({ id: makeId(), ts: Date.now(), hpIndex, hcIndex, priceHp: settings.hp, priceHc: settings.hc });
     await saveEntries();
     $('inputHp').value = '';
     $('inputHc').value = '';
@@ -601,23 +871,104 @@
     currentPreview();
     toast('Index de départ HC mis à jour');
   });
+  $('budgetInput').addEventListener('change', async ()=>{
+    settings.monthlyBudget = toNumOrNull($('budgetInput').value);
+    await saveSettings();
+    render();
+    toast('Budget mensuel mis à jour');
+  });
+
+  // ---------- confirmation générique (reset + import) ----------
+  let pendingConfirm = null;
+  function askConfirm(title, text, confirmLabel, action){
+    $('modalTitle').textContent = title;
+    $('modalText').textContent = text;
+    $('modalConfirm').textContent = confirmLabel;
+    pendingConfirm = action;
+    $('modalBg').classList.add('show');
+  }
+  $('modalCancel').addEventListener('click', ()=>{ $('modalBg').classList.remove('show'); pendingConfirm = null; });
+  $('modalBg').addEventListener('click', (e)=>{ if(e.target === $('modalBg')){ $('modalBg').classList.remove('show'); pendingConfirm = null; } });
+  $('modalConfirm').addEventListener('click', async ()=>{
+    const action = pendingConfirm;
+    $('modalBg').classList.remove('show');
+    pendingConfirm = null;
+    if(action) await action();
+  });
 
   // ---------- reset ----------
-  $('resetBtn').addEventListener('click', ()=> $('modalBg').classList.add('show'));
-  $('modalCancel').addEventListener('click', ()=> $('modalBg').classList.remove('show'));
-  $('modalBg').addEventListener('click', (e)=>{ if(e.target === $('modalBg')) $('modalBg').classList.remove('show'); });
-  $('modalConfirm').addEventListener('click', async ()=>{
-    entries = [];
-    settings.hpBase = null;
-    settings.hcBase = null;
-    await saveEntries();
-    await saveSettings();
-    $('baseHp').value = '';
-    $('baseHc').value = '';
-    $('modalBg').classList.remove('show');
-    currentPreview();
-    render();
-    toast('Compteur remis à zéro');
+  $('resetBtn').addEventListener('click', ()=>{
+    askConfirm(
+      'Tout réinitialiser ?',
+      "Tous les relevés seront supprimés et le point de départ sera effacé — ton prochain relevé (avec l'index affiché sur ton compteur) redeviendra la référence à zéro, comme si tu remettais le Linky à zéro. Les tarifs HP/HC seront conservés.",
+      'Réinitialiser',
+      async ()=>{
+        entries = [];
+        settings.hpBase = null;
+        settings.hcBase = null;
+        await saveEntries();
+        await saveSettings();
+        $('baseHp').value = '';
+        $('baseHc').value = '';
+        currentPreview();
+        render();
+        toast('Compteur remis à zéro');
+      }
+    );
+  });
+
+  // ---------- export / import ----------
+  $('exportBtn').addEventListener('click', ()=>{
+    const payload = { version: 1, exportedAt: Date.now(), settings, entries };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateStr = new Date().toISOString().slice(0,10);
+    a.href = url;
+    a.download = `suivi-elec-export-${dateStr}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast('Export téléchargé');
+  });
+
+  $('importBtn').addEventListener('click', ()=> $('importFile').click());
+  $('importFile').addEventListener('change', (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      let data;
+      try{ data = JSON.parse(reader.result); }
+      catch(err){ toast('Fichier invalide (JSON illisible)'); e.target.value = ''; return; }
+      if(!data || !Array.isArray(data.entries) || typeof data.settings !== 'object'){
+        toast('Fichier invalide — pas un export reconnu');
+        e.target.value = '';
+        return;
+      }
+      askConfirm(
+        'Importer ces données ?',
+        `Ça va remplacer tes ${entries.length} relevé(s) actuel(s) par les ${data.entries.length} du fichier. Cette action est irréversible.`,
+        'Importer',
+        async ()=>{
+          entries = data.entries.filter(x => x && typeof x.hpIndex === 'number' && typeof x.hcIndex === 'number' && typeof x.ts === 'number');
+          settings = { ...DEFAULT_SETTINGS, ...data.settings };
+          await saveEntries();
+          await saveSettings();
+          $('priceHp').value = settings.hp;
+          $('priceHc').value = settings.hc;
+          $('baseHp').value = settings.hpBase ?? '';
+          $('baseHc').value = settings.hcBase ?? '';
+          $('budgetInput').value = settings.monthlyBudget ?? '';
+          currentPreview();
+          render();
+          toast('Import réussi');
+          e.target.value = '';
+        }
+      );
+    };
+    reader.readAsText(file);
   });
 
   loadAll();
